@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>长三角 16 日深度游指挥中心</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            background-color: #F8FAFC;
+            color: #0F172A;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #F1F5F9; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
+        
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            margin: auto;
+            height: 300px;
+        }
+
+        .content-body h3 { font-size: 1.25rem; font-weight: 700; margin: 1.5rem 0 0.75rem; color: #1E293B; border-bottom: 1px solid #E2E8F0; padding-bottom: 0.5rem; }
+        .content-body p { margin-bottom: 1rem; line-height: 1.7; color: #334155; }
+        .content-body ul { list-style-type: disc; margin-left: 1.5rem; margin-bottom: 1rem; }
+        .content-body li { margin-bottom: 0.5rem; line-height: 1.6; }
+        .content-body a { color: #2563EB; font-weight: 600; text-decoration: underline; }
+        .content-body strong { color: #0F172A; font-weight: 700; }
+        .content-body table { width: 100%; border-collapse: collapse; margin-bottom: 1.5rem; font-size: 0.875rem; }
+        .content-body th { background: #F1F5F9; padding: 0.75rem; text-align: left; border-bottom: 2px solid #CBD5E1; }
+        .content-body td { padding: 0.75rem; border-bottom: 1px solid #E2E8F0; vertical-align: top; line-height: 1.6; }
+        .content-body code { background: #F1F5F9; padding: 0.2rem 0.4rem; border-radius: 0.25rem; color: #EF4444; font-family: monospace; }
+
+        .nav-btn-active { background-color: #0F172A; color: white; }
+        .nav-btn-inactive { background-color: white; color: #64748B; border: 1px solid #E2E8F0; }
+        
+        .master-item-active { background-color: #F1F5F9; border-left: 4px solid #0F172A; }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div class="flex items-center gap-2">
+            <span class="text-2xl">🗺️</span>
+            <h1 class="font-bold text-xl tracking-tight">长三角 16 日深度游 · 互动指挥中心</h1>
+        </div>
+        <nav class="flex gap-2">
+            <button onclick="switchTab('overview')" id="btn-overview" class="nav-btn-active px-4 py-2 rounded-lg text-sm font-semibold transition-all">概览</button>
+            <button onclick="switchTab('prep')" id="btn-prep" class="nav-btn-inactive px-4 py-2 rounded-lg text-sm font-semibold transition-all">行前必备</button>
+            <button onclick="switchTab('daily')" id="btn-daily" class="nav-btn-inactive px-4 py-2 rounded-lg text-sm font-semibold transition-all">每日行程</button>
+        </nav>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 overflow-hidden relative">
+        
+        <!-- Tab: Overview -->
+        <section id="tab-overview" class="h-full overflow-y-auto p-6 md:p-8 custom-scroll">
+            <div class="max-w-4xl mx-auto space-y-8">
+                <div class="bg-white p-8 rounded-2xl shadow-sm border border-slate-200">
+                    <h2 class="text-2xl font-bold mb-4">旅行总纲</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div class="space-y-4">
+                            <p><strong>时间:</strong> 2026.11.27 - 12.12</p>
+                            <p><strong>目的地:</strong> 上海浦东(极限/乐园) - 苏州 - 杭州(西湖与山林) - 上海浦西(深度/购物)</p>
+                            <p><strong>画像:</strong> 家庭 4 人 (父母 + 12岁/10岁男孩)</p>
+                            <p><strong>哲学:</strong> 价值猎手。追求极致性价比与便利，愿为节省大量体力的包车支付合理溢价。</p>
+                            <p><strong>节奏:</strong> 先苦后甜 (Front-loaded)、渐入佳境、免除频繁搬家。</p>
+                        </div>
+                        <div class="bg-slate-50 p-4 rounded-xl">
+                            <h3 class="font-bold text-center mb-2 text-slate-700">大本营分布 (晚)</h3>
+                            <div class="chart-container">
+                                <canvas id="baseChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tab: Prep (Master-Detail) -->
+        <section id="tab-prep" class="h-full hidden flex overflow-hidden">
+            <div class="w-1/3 border-r border-slate-200 bg-white overflow-y-auto custom-scroll p-4 space-y-2" id="prep-list"></div>
+            <div class="w-2/3 bg-slate-50 overflow-y-auto custom-scroll p-8 content-body" id="prep-content"></div>
+        </section>
+
+        <!-- Tab: Daily (Master-Detail) -->
+        <section id="tab-daily" class="h-full hidden flex overflow-hidden">
+            <div class="w-1/3 border-r border-slate-200 bg-white overflow-y-auto custom-scroll p-4 space-y-2" id="daily-list"></div>
+            <div class="w-2/3 bg-slate-50 overflow-y-auto custom-scroll p-8 content-body" id="daily-content"></div>
+        </section>
+
+    </main>
+
+    <script>
+        // DATA STORE - ALL LINKS PRESERVED EXACTLY
+        const prepData = [
+            {
+                title: "1. 预订倒计时核稳表",
+                html: `<h3>1. 预订倒计时核稳表与实操指南</h3>
+                <p><strong>提前 30 天：核心住宿与特色餐饮 (精简为 4 个大本营)</strong></p>
+                <ul>
+                    <li><strong>「<a href="https://www.amap.com/place/B0K65AG760" target="_blank">宫宴(上海店)</a>」沉浸式餐饮：</strong> 微信小程序搜索“宫宴”预订。需选定套餐并支付定金，预留换装时间。</li>
+                    <li>✅ <strong>浦东大本营 (已锁定):</strong> <a href="https://www.amap.com/place/B0FFINHS7V" target="_blank">上海康桥诺富特酒店</a> | 入住: 11月27日 | 退房: 12月3日 (6晚) | 已付 ~$870 SGD。</li>
+                    <li>⏳ <strong>苏州大本营 (待办):</strong> 预订 <a href="https://www.amap.com/place/B0FFG8FQJG" target="_blank">苏州平江书香府邸酒店</a>。 | 入住: 12月3日 | 退房: 12月5日 (2晚)
+                        <ul><li>🎯 <em>备选:</em> <a href="https://www.amap.com/place/B0M67HXJ0L" target="_blank">亚朵 Atour 观前街平江路店</a> (注：步行10分钟至<a href="https://www.amap.com/place/B0FFG6OTD5" target="_blank">平江路历史街区</a>)</li></ul>
+                    </li>
+                    <li>⏳ <strong>杭州大本营 (待办):</strong> 预订 <a href="https://www.amap.com/place/B0LAJ7SB3S" target="_blank">亚朵S酒店(杭州西湖湖滨店)</a>。 | 入住: 12月5日 | 退房: 12月8日 (3晚)
+                        <ul><li>🎯 <em>备选:</em> <a href="https://www.amap.com/place/B0M6TR62FS" target="_blank">桔子水晶 杭州西湖湖滨步行街店</a></li></ul>
+                    </li>
+                    <li>⏳ <strong>浦西大本营 (待办):</strong> 预订 <a href="https://www.amap.com/place/B0LG4A8SXK" target="_blank">桔子水晶(上海人民广场店)</a>。 | 入住: 12月8日 | 退房: 12月12日 (4晚)
+                        <ul><li>🎯 <em>备选:</em> <a href="https://www.amap.com/place/B0KRJD2NMW" target="_blank">亚朵酒店 上海人民广场店</a></li></ul>
+                    </li>
+                </ul>
+                <p><strong>提前 14-20 天：门票与演出</strong></p>
+                <ul>
+                    <li><a href="https://www.amap.com/place/B00157AW8O" target="_blank">上海迪士尼乐园</a> 双日票, <a href="https://www.amap.com/place/B0H2KXFVNX" target="_blank">ERA 时空之旅 2</a>, <a href="https://www.amap.com/place/B023B025FB" target="_blank">杭州宋城</a>。</li>
+                    <li>⚠️ <strong>《<a href="https://www.amap.com/place/B0FFHF120D" target="_blank">最忆是杭州(演出)</a>》(<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%A5%BF%E6%B9%96%E9%A3%8E%E6%99%AF%E5%90%8D%E8%83%9C%E5%8C%BA" target="_blank">西湖</a>水上秀)：</strong> 极易售罄，必须提前 1-2 周在 Trip.com / Klook 预订。</li>
+                </ul>
+                <p><strong>提前 7 天：国内热门博物馆</strong></p>
+                <ul>
+                    <li><a href="https://www.amap.com/place/B0FFHGVTPF" target="_blank">上海天文馆</a>, <a href="https://www.amap.com/place/B020001285" target="_blank">苏州博物馆(本馆)</a>, <a href="https://www.amap.com/place/B00156NVZG" target="_blank">上海自然博物馆</a>。</li>
+                </ul>`
+            },
+            {
+                title: "2. 必备 App 与交通指南",
+                html: `<h3>2. 必备 App 与交通出行指南</h3>
+                <ul>
+                    <li><strong>导航与打车：</strong> Apple Maps / 高德地图 / 滴滴出行 (DiDi English 版，绑外卡)。</li>
+                    <li><strong>黑科技出行：</strong> 萝卜快跑 (Baidu Apollo) - 临港区无人驾驶体验。</li>
+                    <li>🛑 <strong>儿童交通：</strong> 抵达后在地铁站买实体“交联版交通卡 (China T-Union Card)”，充值 ￥100。</li>
+                    <li>💰 <strong>支付黑客技：</strong> < 200 RMB 用信用卡； > 200 RMB 优先用余额或 OCBC Scan to Pay / Changi Pay 扫蓝色码。</li>
+                </ul>`
+            },
+            {
+                title: "3. 耀雪滑雪专项指南",
+                html: `<h3>3. <a href="https://www.amap.com/place/B0FFL5P95R" target="_blank">耀雪冰雪世界</a>滑雪指南</h3>
+                <ul>
+                    <li><strong>门票拆分战术：</strong> 爸爸买「娱雪票」，两个男孩买「儿童滑雪票」，最高可省 ~$530 SGD！</li>
+                    <li>🚨 <strong>计时陷阱：</strong> 4小时票从刷腕带进更衣区闸机起算，务必设3小时手机倒计时。</li>
+                    <li>🥽 <strong>高阶防坑：</strong> 门票头盔不带防风雪镜，冷风直吹极易流泪。强烈建议现场单独租赁防风雪镜。</li>
+                    <li>📸 <strong>爸爸专享攻略：</strong> 二楼星巴克旁边的隐藏观景台，是俯瞰初级道最佳“上帝视角”机位。</li>
+                    <li><strong>自备装备：</strong> 防水滑雪手套、长筒滑雪袜、速干保暖内衣（优衣库 Heattech）。</li>
+                </ul>`
+            },
+            {
+                title: "4. 打包与防寒策略",
+                html: `<h3>4. 深度定制打包与防寒穿搭指南</h3>
+                <p>体感是刺骨的“魔法湿冷 (Wet Cold)”，室内外温差极大。</p>
+                <ul>
+                    <li><strong>洋葱穿衣法：</strong> 内层排汗（🚨绝对不要穿 100% 纯棉打底！），中层保暖（摇粒绒/羽绒马甲），外层防风防水。</li>
+                    <li><strong>物理防御三件套：</strong> 触屏手套、防风帽（必须盖住耳朵防<a href="https://www.amap.com/place/B00155FXB3" target="_blank">外滩</a>与<a href="https://www.amap.com/place/B00157AW8O" target="_blank">迪士尼</a>妖风）、围巾。</li>
+                    <li><strong>鞋履：</strong> 必须厚底且防水/防泼水，搭配羊毛袜。</li>
+                </ul>`
+            },
+            {
+                title: "5. 美食深度精选",
+                html: `<h3>5. 江南避坑与美食深度精选指南</h3>
+                <table>
+                    <tr><th>城市</th><th>推荐餐厅</th><th>必点菜品/理由</th></tr>
+                    <tr><td>通用</td><td><a href="https://www.amap.com/place/B00154DTEG" target="_blank">西贝莜面村(美罗城店)</a></td><td>西北咸鲜味，解腻神器。葱油莜面、羊肉串。</td></tr>
+                    <tr><td>上海</td><td><a href="https://www.amap.com/place/B00156E61G" target="_blank">小杨生煎(吴江路店)</a></td><td>避开<a href="https://www.amap.com/place/B00155MF55" target="_blank">豫园</a>天价汤包。招牌生煎拼盘，咖喱牛肉汤。</td></tr>
+                    <tr><td>上海</td><td><a href="https://www.amap.com/place/B0FFLNM3AW" target="_blank">点都德·德小馆(正大店)</a></td><td>广式早茶，清淡高标。金莎海虾红米肠。</td></tr>
+                    <tr><td>苏州</td><td><a href="https://www.amap.com/place/B0KAZ6EECS" target="_blank">裕兴记面馆(平江路店)</a></td><td>苏州早午餐灵魂。点“白汤”大骨清鲜。</td></tr>
+                    <tr><td>苏州</td><td><a href="https://www.amap.com/place/B0FFIKILIL" target="_blank">新梅华餐厅(观前街店)</a></td><td>本地人极爱的高性价比平替。必点响油鳝糊。</td></tr>
+                    <tr><td>杭州</td><td><a href="https://www.amap.com/place/B0FFI927N3" target="_blank">新白鹿餐厅(西湖湖滨店)</a></td><td>极致性价比。茶香烤鸡、蛋黄南瓜。避开西湖醋鱼。</td></tr>
+                </table>
+                <p>💡 <strong>点单黑客语：</strong> 东坡肉执行“一人一口”法则防腻；喝水必须明确要求 “常温水 (Room Temp Water)” 或 “加冰块 (Ice Cubes)”。买茶请去 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%9B%92%E9%A9%AC%E9%B2%9C%E7%94%9F" target="_blank">盒马鲜生</a>。</p>`
+            },
+            {
+                title: "6. 离境退税",
+                html: `<h3>6. 离境退税与价值购物</h3>
+                <ul>
+                    <li><strong>退税门槛:</strong> 单店单日满 ￥500 (约 $95 SGD)，返现约 9%。</li>
+                    <li><strong>目标商场:</strong> 避开奢侈品商场，锁定 <a href="https://www.amap.com/place/B00154DTEG" target="_blank">美罗城</a> 和 <a href="https://www.amap.com/place/B0FFF00NQV" target="_blank">上海环球港</a>。</li>
+                    <li><strong>操作:</strong> 索要“增值税普通发票”和“退税申请单”。离境前在机场海关柜台核验盖章。推荐退至 Alipay。</li>
+                </ul>`
+            },
+            {
+                title: "7. 价值购物清单",
+                html: `<h3>7. 🛒 必买购物清单 (Shopping Shortlist: Value & Tech)</h3>
+                <ul>
+                    <li><strong>定制磁吸眼镜：</strong> ~$80 - $120。Day 2 <a href="https://www.amap.com/place/B00154DTEG" target="_blank">美罗城</a> LOHO/JINS 定制，顺丰快递至 Day 12 浦西酒店。</li>
+                    <li><strong>LiberLive 智能吉他：</strong> ~$450 - $490。Day 15 <a href="https://www.amap.com/place/B0FFF00NQV" target="_blank">上海环球港</a> 试玩并购买，索要退税单。</li>
+                    <li><strong>数码配件：</strong> MagSafe磁吸充电宝，65W氮化镓快充头。Day 2 晚直接京东寄酒店。</li>
+                    <li><strong>复古掌机：</strong> ~$60 - $80。Day 14 <a href="https://www.amap.com/place/B00155HPWC" target="_blank">百联ZX创趣场</a>。</li>
+                    <li><strong>平价名茶(冷泡)：</strong> ~$15 - $25/袋。Day 15 <a href="https://www.amap.com/place/B0FFF00NQV" target="_blank">上海环球港</a> 盒马鲜生购买平价铝箔袋装。</li>
+                    <li><strong>杭州龙井(中端)：</strong> ~$30 - $50/罐。Day 9 <a href="https://www.amap.com/place/B023B13PFT" target="_blank">中国茶叶博物馆(龙井馆区)</a> 或 盒马。</li>
+                </ul>`
+            },
+            {
+                title: "8. 高铁大件行李实战",
+                html: `<h3>8. 🚄 高铁大件行李实战指南</h3>
+                <p>中国高铁与日本新干线完全不同，不支持提前预订大件行李位，全部先到先得。一家四口携带 <strong>1个大箱 + 3个中箱</strong> 战术：</p>
+                <ul>
+                    <li><strong>头顶行李架 (中箱)：</strong> 3个中箱直接举起放座位正上方，中国高铁头顶行李架极宽大。</li>
+                    <li><strong>提前排队 (The Golden Rule)：</strong> 发车前 15 分钟开放检票，必须提前 20 分钟站在检票口第一排。</li>
+                    <li><strong>抢占落地架 (大箱)：</strong> 第一时间进车厢，将唯一的 1 个大箱子塞入车厢前后的落地行李架。</li>
+                </ul>`
+            },
+            {
+                title: "9. 客制化键盘指南",
+                html: `<h3>9. ⌨️ 零套路“客制化键盘”扫货指南</h3>
+                <ul>
+                    <li><strong>免费展厅战术：</strong> Day 2 在徐家汇的 <a href="https://www.amap.com/place/B0FFIBLQ8X" target="_blank">百脑汇(中金国际广场店)</a> 外设店，找到巨大的透明试轴器（Switch Tester）尽情按压试轴，拍下名字后离开，绝不现场买。</li>
+                    <li><strong>购买战术：</strong> 在 京东 (JD.com) 下单（认准“京东自营”），收件地址填您 Day 12 要入住的上海浦西酒店。</li>
+                    <li><strong>推荐：</strong> 爸爸办公推荐 Rainy75 (静音红轴)；男孩游戏推荐 狼蛛 F87 (灰木轴)。</li>
+                </ul>`
+            },
+            {
+                title: "10. 迪士尼 2 日深度战术",
+                html: `<h3>10. 🏰 <a href="https://www.amap.com/place/B00157AW8O" target="_blank">上海迪士尼乐园</a> 2 日“魔法与故事”深度攻略</h3>
+                <p>核心法则：绝不提前买 DPA (尊享卡)。必须执行 7:30 AM 的 Rope Drop (早起排队冲刺)。</p>
+                <ul>
+                    <li><strong>Day 1 (北部主场)：</strong> 冲刺直奔 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%96%AF%E7%8B%82%E5%8A%A8%E7%89%A9%E5%9F%8E" target="_blank">疯狂动物城</a> ➔ 连刷 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%B0%8F%E9%A3%9E%E4%BE%A0%E5%A4%A9%E7%A9%BA%E5%A5%87%E9%81%87" target="_blank">小飞侠</a> 和 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%B0%8F%E7%86%8A%E7%BB%B4%E5%B0%BC%E5%8E%86%E9%99%A9%E8%AE%B0" target="_blank">小熊维尼</a> ➔ 下午游船与 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%BC%AB%E5%A8%81%E6%80%BB%E9%83%A8" target="_blank">漫威总部</a> ➔ 晚上 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%A5%87%E5%B9%BB%E7%AB%A5%E8%AF%9D%E5%9F%8E%E5%A0%A1" target="_blank">奇幻童话城堡</a> 幻影秀。</li>
+                    <li><strong>Day 2 (顺时针环游)：</strong> 冲刺 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%B7%B4%E6%96%AF%E5%85%89%E5%B9%B4%E6%98%9F%E9%99%85%E8%90%A5%E6%95%91" target="_blank">巴斯光年</a> ➔ <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%8E%A9%E5%85%B7%E6%80%BB%E5%8A%A8%E5%91%98%E5%9B%AD%E5%8C%BA" target="_blank">玩具总动员</a> ➔ <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%B7%B4%E6%B3%A2%E8%90%A8%E7%83%A4%E8%82%89" target="_blank">巴波萨烤肉</a>午餐 ➔ 乘坐全球第一的 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%8A%A0%E5%8B%92%E6%AF%94%E6%B5%B7%E7%9B%97" target="_blank">加勒比海盗</a> ➔ 杰克船长特技大冒险。</li>
+                    <li><strong>献祭战术：</strong> 20:00 全园看烟花时，就近潜入 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%96%AF%E7%8B%82%E5%8A%A8%E7%89%A9%E5%9F%8E" target="_blank">疯狂动物城</a> 二刷。</li>
+                </ul>`
+            },
+            {
+                title: "11. 跨城 MPV 预订指南",
+                html: `<h3>11. 🚐 跨城与送机交通 (7座 MPV 包车) 预订指南</h3>
+                <p><strong>🚨 核心避坑：行李空间魔术 (The Trunk Space Hack)</strong></p>
+                <ul>
+                    <li>不要奥德赛：很多7座MPV第三排拉起后后备箱为零。</li>
+                    <li><strong>指定车型 Magic Words：</strong> 下单必须备注：<strong>“4名乘客，带 1个28寸大箱 + 3个24寸中箱。请务必安排【别克 GL8】或【大通 G10/G20】，不要奥德赛！”</strong></li>
+                    <li><strong>预订渠道：</strong> 长途跨城首选 飞猪/淘宝 (~$75 - $90 SGD)。短途送机首选 Trip.com (~$40 - $55 SGD，花钱买准时和情绪稳定)。极不推荐滴滴6座专车跨城（极易拒载）。</li>
+                </ul>`
+            }
+        ];
+
+        const dailyData = [
+            {
+                day: 1, title: "落地与极速安顿", icon: "🛬",
+                html: `<h3>Day 1 (11.27 周五): SQ830 落地，极速安顿</h3>
+                <ul>
+                    <li><code>14:25</code> : 航班降落 <a href="https://www.amap.com/place/B00151CD61" target="_blank">上海浦东国际机场</a>。</li>
+                    <li>🚕 <strong>机场接驳:</strong> From <a href="https://www.amap.com/place/B00151CD61" target="_blank">上海浦东国际机场</a> to <a href="https://www.amap.com/place/B0FFINHS7V" target="_blank">上海康桥诺富特酒店</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi) 6座商务车 (6-Seater Business Van) 或 机场出租车排队 (需分两辆车). 车程约 25-30 分钟，费用约 ~$20 - $25 SGD。(战术理由：4件行李普通4座无法装下，6座商务车极度省心。)</li>
+                    <li>🏨 <strong>酒店黑客:</strong> 办理入住时，务必第一时间向前台预约今晚去<a href="https://www.amap.com/place/B0FFGYMCF9" target="_blank">迪士尼小镇</a>，以及 Day 5/6 早上乐园的免费接驳大巴。</li>
+                    <li>🚕 <strong>晚餐接驳:</strong> From <a href="https://www.amap.com/place/B0FFINHS7V" target="_blank">上海康桥诺富特酒店</a> to <a href="https://www.amap.com/place/B0FFGYMCF9" target="_blank">迪士尼小镇</a>. <strong>Mode of Transport:</strong> 酒店免费穿梭巴士 (Hotel Free Shuttle) 或 滴滴 (DiDi). (战术理由：打车仅需约 ~$5 SGD，10分钟直达。)</li>
+                    <li>🍴 <strong>晚餐 (迪士尼小镇):</strong>
+                        <ul>
+                            <li><strong>平价选择:</strong> <a href="https://www.amap.com/place/B0FFGYMCF9" target="_blank">大食代(迪士尼小镇店)</a>，防坑防踩雷，品尝各地小吃。</li>
+                            <li><strong>大份分享:</strong> <a href="https://www.amap.com/place/B0FFGXQ0FC" target="_blank">芝乐坊餐厅(迪士尼小镇店)</a>，美式超大份量，2个主菜+1块蛋糕足够全家吃撑。</li>
+                        </ul>
+                    </li>
+                    <li>🌙 <strong>晚间准备:</strong> 去酒店旁边全家 (FamilyMart) 购买明早的干粮和饮用水。</li>
+                </ul>`
+            },
+            {
+                day: 2, title: "恐龙探秘 vs 极客宇宙", icon: "🦖",
+                html: `<h3>Day 2 (11.28 周六): 恐龙探秘 vs 极客宇宙 (Puxi Pivot - 双轨战略)</h3>
+                <p>🎫 <strong>抢票决策 (提前7天):</strong> 尝试在微信小程序抢<a href="https://www.amap.com/place/B00156NVZG" target="_blank">上海自然博物馆</a>门票。<br>
+                🚇 <strong>跨区预警:</strong> 浦东至浦西单程约 1 小时。务必在 09:00 后出门，避开恐怖的早高峰 (07:30-08:45)。</p>
+                <p>🎯 <strong>Primary (Plan A - 抢到票):</strong></p>
+                <ul>
+                    <li>🚕 <strong>去程接驳:</strong> From <a href="https://www.amap.com/place/B0FFINHS7V" target="_blank">上海康桥诺富特酒店</a> to <a href="https://www.amap.com/place/B00156NVZG" target="_blank">上海自然博物馆</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi) 快车. (战术理由：男孩需暴走一整天，早上切勿去挤早高峰地铁消耗体力。约 45 分钟，~$12 - $15 SGD。)</li>
+                    <li><code>白天</code> : 游览 <a href="https://www.amap.com/place/B00156NVZG" target="_blank">上海自然博物馆</a> (男孩最爱)。</li>
+                    <li>🚶 <strong>午餐接驳:</strong> From <a href="https://www.amap.com/place/B00156NVZG" target="_blank">上海自然博物馆</a> to <a href="https://www.amap.com/place/B0FFHRWLCX" target="_blank">吴江路美食街</a>. <strong>Mode of Transport:</strong> 步行 (Walking). 仅需 10 分钟。</li>
+                    <li><code>午餐</code> : 步行 10 分钟至 <a href="https://www.amap.com/place/B0FFHRWLCX" target="_blank">吴江路美食街</a>，吃 <a href="https://www.amap.com/place/B00156E61G" target="_blank">小杨生煎(吴江路店)</a> (+咖喱牛肉汤)，全家 ~$15 SGD 搞定。</li>
+                    <li><code>下午</code> : <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%99%BE%E8%84%91%E6%B1%87" target="_blank">百脑汇</a> (客制化键盘试轴) ➔ <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%BE%8E%E7%BD%97%E5%9F%8E" target="_blank">美罗城</a> LOHO/JINS 定制眼镜。</li>
+                    <li>🚇 <strong>跨区接驳:</strong> From 浦西市中心 (<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%90%B4%E6%B1%9F%E8%B7%AF%E7%BE%8E%E9%A3%9F%E8%A1%97" target="_blank">吴江路美食街</a>) to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%BE%8E%E7%BD%97%E5%9F%8E" target="_blank">美罗城</a>. <strong>Mode of Transport:</strong> 地铁 (Metro) 2号线转1号线/11号线. (战术理由：下午市区路面极易拥堵，地铁耗时约 25 分钟，精确可控。)</li>
+                    <li><code>晚餐</code> : 直接在<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%BE%8E%E7%BD%97%E5%9F%8E" target="_blank">美罗城</a>吃 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%A5%BF%E8%B4%9D%E8%8E%9C%E9%9D%A2%E6%9D%91(%E7%BE%8E%E7%BD%97%E5%9F%8E%E5%BA%97)" target="_blank">西贝莜面村(美罗城店)</a>，西北咸鲜口味，完美解腻。</li>
+                    <li>🚇 <strong>返程接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%BE%8E%E7%BD%97%E5%9F%8E" target="_blank">美罗城</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E5%BA%B7%E6%A1%A5%E8%AF%BA%E5%AF%8C%E7%89%B9%E9%85%92%E5%BA%97" target="_blank">上海康桥诺富特酒店</a>. <strong>Mode of Transport:</strong> 地铁 (Metro) 11号线直达. (战术理由：<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%BE%8E%E7%BD%97%E5%9F%8E" target="_blank">美罗城</a>地下直连11号线徐家汇站，无需换乘，一路坐到“秀沿路站”下车即是酒店。)</li>
+                </ul>
+                <p>🛡️ <strong>Backup (Plan B - 没抢到票):</strong></p>
+                <ul>
+                    <li>🚕 <strong>去程接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E5%BA%B7%E6%A1%A5%E8%AF%BA%E5%AF%8C%E7%89%B9%E9%85%92%E5%BA%97" target="_blank">上海康桥诺富特酒店</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%99%BE%E8%81%94ZX%E5%88%9B%E8%B6%A3%E5%9C%BA" target="_blank">百联ZX创趣场</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi). (战术理由：避开早高峰，直达南京东路。)</li>
+                    <li><code>白天</code> : 开启二次元模式，<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%99%BE%E8%81%94ZX%E5%88%9B%E8%B6%A3%E5%9C%BA" target="_blank">百联ZX创趣场</a> ➔ <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%8D%97%E4%BA%AC%E8%B7%AF%E6%AD%A5%E8%A1%8C%E8%A1%97" target="_blank">南京路步行街</a>。</li>
+                    <li><code>餐饮补给</code> : 逛完去旁边的 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%AC%AC%E4%B8%80%E9%A3%9F%E5%93%81%E5%95%86%E5%BA%97" target="_blank">第一食品商店</a> 顶楼吃老上海平价小吃。</li>
+                    <li><code>傍晚</code> : 步行直达<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%A4%96%E6%BB%A9%E9%A3%8E%E6%99%AF%E5%8C%BA" target="_blank">外滩</a>看夜景 或 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E9%99%86%E5%AE%B6%E5%98%B4" target="_blank">陆家嘴</a>看“<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E9%AD%94%E9%83%BD%E4%B8%89%E4%BB%B6%E5%A5%97" target="_blank">魔都三件套</a>”。</li>
+                    <li>🌙 <strong>晚间准备:</strong> 京东下单网购选好的键盘/充电宝等，寄往浦西酒店。</li>
+                </ul>`
+            },
+            {
+                day: 3, title: "仰望星空 vs 狂野动物园", icon: "🔭",
+                html: `<h3>Day 3 (11.29 周日): 仰望星空 vs 狂野动物园 (Lingang Focus - 双轨战略)</h3>
+                <p>🎫 <strong>抢票决策 (提前7天):</strong> 尝试在微信小程序抢<a href="https://www.amap.com/place/B0FFHGVTPF" target="_blank">上海天文馆</a>门票。</p>
+                <p>🎯 <strong>Primary (Plan A - 抢到票):</strong></p>
+                <ul>
+                    <li>🚕 <strong>去程接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E5%BA%B7%E6%A1%A5%E8%AF%BA%E5%AF%8C%E7%89%B9%E9%85%92%E5%BA%97" target="_blank">上海康桥诺富特酒店</a> to <a href="https://www.amap.com/place/B0FFHGVTPF" target="_blank">上海天文馆</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi) 快车. (耗时约 45分钟，约 ~$18 - $22 SGD。)</li>
+                    <li><code>白天</code> : 游览 <a href="https://www.amap.com/place/B0FFHGVTPF" target="_blank">上海天文馆</a> (全球最大天文馆)。入馆后务必第一时间抢订球幕影院《苍穹》门票（躺看银河坠落）。</li>
+                    <li><code>时间陷阱</code> : 11月底日落极早 (约 16:45)。务必在 15:45 离开场馆。</li>
+                    <li>🚗 <strong>黑科技交通接驳:</strong> From <a href="https://www.amap.com/place/B0FFHGVTPF" target="_blank">上海天文馆</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%8D%97%E6%B1%87%E5%98%B4%E8%A7%82%E6%B5%B7%E5%85%AC%E5%9B%AD" target="_blank">南汇嘴观海公园</a>. <strong>Mode of Transport:</strong> 萝卜快跑 {又名：Baidu Apollo Robotaxi}. (战术理由：用本地 +86 手机号呼叫，体验赛博朋克感，费用极低，约 ~$2-4 SGD。)</li>
+                    <li><code>黑科技交通</code> : 用本地 +86 手机号激活注册 <strong>萝卜快跑 (Baidu Apollo)</strong>。呼叫 Robotaxi 前往 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%8D%97%E6%B1%87%E5%98%B4%E8%A7%82%E6%B5%B7%E5%85%AC%E5%9B%AD" target="_blank">南汇嘴观海公园</a> 看橘子海日落（享受极其便宜的新手补贴）。</li>
+                    <li><code>晚餐</code> : 返回市区方向，在 临港大道站 或酒店旁的 秀沿路站 吃大排档/平价火锅。</li>
+                </ul>
+                <p>🛡️ <strong>Backup (Plan B - 强烈推荐备选: 狂野动物园 + 满血复活模式):</strong> (男孩狂喜，完美为明天下雪蓄力)</p>
+                <ul>
+                    <li><code>09:30 - 慵懒起步</code> : 距离酒店仅 20 分钟车程，多睡一会补充体力。</li>
+                    <li>🚕 <strong>去程接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E5%BA%B7%E6%A1%A5%E8%AF%BA%E5%AF%8C%E7%89%B9%E9%85%92%E5%BA%97" target="_blank">上海康桥诺富特酒店</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E9%87%8E%E7%94%9F%E5%8A%A8%E7%89%A9%E5%9B%AD" target="_blank">上海野生动物园</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi) 快车. (战术理由：仅需 20-25 分钟，约 ~$8 - $10 SGD。四人平摊比地铁便宜，且直达门口。)</li>
+                    <li><code>10:00 - 护腿战术</code> : 抵达 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E9%87%8E%E7%94%9F%E5%8A%A8%E7%89%A9%E5%9B%AD" target="_blank">上海野生动物园</a>。务必直接租一辆 4 座家庭电动代步车 (约 ~$20-30 SGD/小时)，绝对不要全天步行，以防明天滑雪腿酸。</li>
+                    <li><code>10:30 - 步入区互动</code> : 驾驶代步车去看水豚 (Capybara)、狐猴岛和长颈鹿。</li>
+                    <li><code>13:00 - 核心高光</code> : 放弃免费大巴，必须额外花钱 (约 ~$10-15 SGD/人) 乘坐<strong>铁网投喂车</strong>。老虎、狮子和熊会直接扑到车窗上吃肉，极度震撼。</li>
+                    <li><code>15:30 - 战略撤退</code> : 避开人群高峰提早出园。直接打车回酒店附近的 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%91%A8%E6%B5%A6%E4%B8%87%E8%BE%BE%E5%B9%BF%E5%9C%BA" target="_blank">周浦万达广场</a>。</li>
+                    <li>🚕 <strong>晚餐接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E9%87%8E%E7%94%9F%E5%8A%A8%E7%89%A9%E5%9B%AD" target="_blank">上海野生动物园</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%91%A8%E6%B5%A6%E4%B8%87%E8%BE%BE%E5%B9%BF%E5%9C%BA" target="_blank">周浦万达广场</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi).</li>
+                    <li><code>傍晚 (Rest & Feast)</code> : 在<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%91%A8%E6%B5%A6%E4%B8%87%E8%BE%BE%E5%B9%BF%E5%9C%BA" target="_blank">周浦万达广场</a>吃一顿极好的烤肉或火锅大餐，早早回酒店睡觉，满血迎接 Day 4 早上 7:00 的早起滑雪！</li>
+                </ul>`
+            },
+            {
+                day: 4, title: "耀雪冰雪世界 - 错峰畅滑", icon: "⛷️",
+                html: `<h3>Day 4 (11.30 周一): <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%80%80%E9%9B%AA%E5%86%B0%E9%9B%AA%E4%B8%96%E7%95%8C" target="_blank">耀雪冰雪世界</a> - 错峰畅滑日 (The Value Ski Day)</h3>
+                <p>防拥堵策略：利用周一人流低谷，享受包场级滑雪，极大降低装备排队时间，全家省下近 $500+ SGD 溢价。</p>
+                <ul>
+                    <li>🚕 <strong>清晨出击接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E5%BA%B7%E6%A1%A5%E8%AF%BA%E5%AF%8C%E7%89%B9%E9%85%92%E5%BA%97" target="_blank">上海康桥诺富特酒店</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%80%80%E9%9B%AA%E5%86%B0%E9%9B%AA%E4%B8%96%E7%95%8C" target="_blank">耀雪冰雪世界</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi) 快车. (战术理由：距离和去天文馆一样，必须在 07:30 左右上车，确保 08:30 准时站在排队区。车费约 ~$18 - $22 SGD。滑雪是重体力活，去程打车让全家在车上补觉。)</li>
+                    <li><code>08:30 - 09:30</code> : 极速入场。分工：爸爸办 VIP 更衣柜与娱雪票，妈妈带男孩领双板装备。</li>
+                    <li><code>10:00 - 12:00</code> : 男孩专属 <strong>1对2 官方双板私教课</strong> (快速复健，安全第一)。爸爸场外 VIP 视角摄影。</li>
+                    <li><code>12:00 - 14:00</code> : 课后男孩们在初级道自由畅滑练习。</li>
+                    <li><code>15:00 - 17:00</code> : 退还装备离开雪场。前往<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%B4%E6%B8%AF%E5%95%86%E5%9C%88" target="_blank">临港商圈</a>吃丰盛暖胃的平价大餐 (如新白鹿或火锅)。</li>
+                    <li>🚕 <strong>返程回血接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%80%80%E9%9B%AA%E5%86%B0%E9%9B%AA%E4%B8%96%E7%95%8C" target="_blank">耀雪冰雪世界</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%B4%E6%B8%AF%E5%95%86%E5%9C%88" target="_blank">临港商圈</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi). (战术理由：滑完雪男孩必定腿软，千万别去挤地铁，直接打车回酒店周边吃晚饭。)</li>
+                    <li><code>晚上</code> : 酒店休息。</li>
+                </ul>`
+            },
+            {
+                day: 5, title: "迪士尼奇妙日 (北部扫荡)", icon: "🏰",
+                html: `<h3>Day 5 (12.1 周二): 迪士尼奇妙日 (Day 1 - 北部扫荡与夜景大秀)</h3>
+                <p>防折返跑策略：全天停留在乐园中北部 (Fantasyland & Zootopia).</p>
+                <ul>
+                    <li>🚐 <strong>清晨冲刺接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E5%BA%B7%E6%A1%A5%E8%AF%BA%E5%AF%8C%E7%89%B9%E9%85%92%E5%BA%97" target="_blank">上海康桥诺富特酒店</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E8%BF%AA%E5%A3%AB%E5%B0%BC%E4%B9%90%E5%9B%AD" target="_blank">上海迪士尼乐园</a>. <strong>Mode of Transport:</strong> 酒店免费穿梭巴士 (Hotel Free Shuttle). (战术理由：务必预约早上 7:00 班次，10分钟直达乐园停车场，完美契合 Rope Drop 战术。)</li>
+                    <li><code>07:30</code> : 抵达安检排队，吃便利店早餐。</li>
+                    <li><code>08:15 (Rope Drop)</code> : 冲刺直奔 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%96%AF%E7%8B%82%E5%8A%A8%E7%89%A9%E5%9F%8E" target="_blank">疯狂动物城</a>。</li>
+                    <li><code>10:00</code> : 游玩同在北部的 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%B0%8F%E9%A3%9E%E4%BE%A0%E5%A4%A9%E7%A9%BA%E5%A5%87%E9%81%87" target="_blank">小飞侠天空奇遇</a> 和 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%B0%8F%E7%86%8A%E7%BB%B4%E5%B0%BC%E5%8E%86%E9%99%A9%E8%AE%B0" target="_blank">小熊维尼历险记</a>。</li>
+                    <li><code>12:00</code> : 占位观看 <strong>米奇童话专列</strong> (大巡游)。</li>
+                    <li><code>午餐/小吃</code> : 啃火鸡腿 或 爪爪冰棍。</li>
+                    <li><code>下午</code> : <strong>晶彩奇航</strong> (乘船游览) + 参观 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%BC%AB%E5%A8%81%E6%80%BB%E9%83%A8" target="_blank">漫威总部</a>。</li>
+                    <li><code>20:00</code> : 在<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%A5%87%E5%B9%BB%E7%AB%A5%E8%AF%9D%E5%9F%8E%E5%A0%A1" target="_blank">奇幻童话城堡</a>前观看 <strong>“奇梦之光”</strong> 幻影秀 (绚丽烟花)。</li>
+                    <li>🚕 <strong>夜间返程接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E8%BF%AA%E5%A3%AB%E5%B0%BC%E4%B9%90%E5%9B%AD" target="_blank">上海迪士尼乐园</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E5%BA%B7%E6%A1%A5%E8%AF%BA%E5%AF%8C%E7%89%B9%E9%85%92%E5%BA%97" target="_blank">上海康桥诺富特酒店</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi) 专车/快车. (战术理由：看完烟花全家必定精疲力尽，直接呼叫滴滴，花 ~$6-$8 SGD 迅速“闪现”回酒店洗澡睡觉，避开大巴人群。)</li>
+                </ul>`
+            },
+            {
+                day: 6, title: "迪士尼进阶日 (顺时针)", icon: "🎢",
+                html: `<h3>Day 6 (12.2 周三): 迪士尼进阶日 (Day 2 - 顺时针全景与加勒比海盗)</h3>
+                <p>防折返跑策略：从左侧逆时针绕一圈，绝不走回头路。</p>
+                <ul>
+                    <li>🚐 <strong>清晨冲刺接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E5%BA%B7%E6%A1%A5%E8%AF%BA%E5%AF%8C%E7%89%B9%E9%85%92%E5%BA%97" target="_blank">上海康桥诺富特酒店</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E8%BF%AA%E5%A3%AB%E5%B0%BC%E4%B9%90%E5%9B%AD" target="_blank">上海迪士尼乐园</a>. <strong>Mode of Transport:</strong> 酒店免费穿梭巴士 (Hotel Free Shuttle).</li>
+                    <li><code>08:15</code> : 冲刺左侧的<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%98%8E%E6%97%A5%E4%B8%96%E7%95%8C" target="_blank">明日世界</a>，刷 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%B7%B4%E6%96%AF%E5%85%89%E5%B9%B4%E6%98%9F%E9%99%85%E8%90%A5%E6%95%91" target="_blank">巴斯光年星际营救</a>。</li>
+                    <li><code>10:00</code> : 移动至左上角的<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%8E%A9%E5%85%B7%E6%80%BB%E5%8A%A8%E5%91%98%E5%9B%AD%E5%8C%BA" target="_blank">玩具总动员园区</a>，吃三眼仔麻薯，玩弹簧狗。</li>
+                    <li><code>11:30</code> : 移动至右上角的 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%AE%9D%E8%97%8F%E6%B9%BE" target="_blank">宝藏湾</a>。</li>
+                    <li><code>午餐</code> : <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%B7%B4%E6%B3%A2%E8%90%A8%E7%83%A4%E8%82%89" target="_blank">巴波萨烤肉</a> (边吃边看海盗船经过)。</li>
+                    <li><code>13:00</code> : 乘坐全球第一的 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%8A%A0%E5%8B%92%E6%AF%94%E6%B5%B7%E7%9B%97" target="_blank">加勒比海盗</a>。</li>
+                    <li><code>14:30</code> : 观看极其震撼的室内特技秀 <strong>《风暴来临：杰克船长之惊天特技大冒险》</strong>。</li>
+                    <li><code>20:00 (献祭战术)</code> : 当全园都在看烟花时，趁着排队人数骤减，潜入右侧的 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%96%AF%E7%8B%82%E5%8A%A8%E7%89%A9%E5%9F%8E" target="_blank">疯狂动物城</a>二刷，享受极短排队时间。</li>
+                    <li>🚕 <strong>夜间返程接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E8%BF%AA%E5%A3%AB%E5%B0%BC%E4%B9%90%E5%9B%AD" target="_blank">上海迪士尼乐园</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E5%BA%B7%E6%A1%A5%E8%AF%BA%E5%AF%8C%E7%89%B9%E9%85%92%E5%BA%97" target="_blank">上海康桥诺富特酒店</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi) 专车/快车.</li>
+                </ul>`
+            },
+            {
+                day: 7, title: "告别浦东，园林跑酷", icon: "🌿",
+                html: `<h3>Day 7 (12.3 周四): 告别浦东，园林探险与“古代跑酷”</h3>
+                <ul>
+                    <li>🚐 <strong>带行李跨城接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E5%BA%B7%E6%A1%A5%E8%AF%BA%E5%AF%8C%E7%89%B9%E9%85%92%E5%BA%97" target="_blank">上海康桥诺富特酒店</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%8B%8F%E5%B7%9E%E5%B9%B3%E6%B1%9F%E4%B9%A6%E9%A6%99%E5%BA%9C%E9%82%B8%E9%85%92%E5%BA%97" target="_blank">苏州平江书香府邸酒店</a>. <strong>Mode of Transport:</strong> 7座 MPV 包车 (7-Seater MPV Private Charter - 别克GL8). (战术理由：包车直接 Door-to-Door，帮您省下带 4 个箱子打车、过安检、挤高铁的 2 小时折腾与内耗，费用约 ~$75-$90 SGD)。</li>
+                    <li><code>09:30 - 11:30</code> : 乘坐提前预订的 **7座 MPV 包车** 直达<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%8B%8F%E5%B7%9E%E5%B9%B3%E6%B1%9F%E4%B9%A6%E9%A6%99%E5%BA%9C%E9%82%B8%E9%85%92%E5%BA%97" target="_blank">苏州平江书香府邸酒店</a>。 (注：平江路为步行街，车停街口后步行几分钟即可抵达) 。</li>
+                    <li><code>午餐</code> : 酒店安顿后，在平江路周边吃 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%A3%95%E5%85%B4%E8%AE%B0%E9%9D%A2%E9%A6%86\(%E5%B9%B3%E6%B1%9F%E8%B7%AF%E5%BA%97\)" target="_blank">裕兴记面馆(平江路店)</a> (苏式面馆)。给男孩点“白汤大排面”，极速回血。</li>
+                    <li>🚶 <strong>园林接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%8B%8F%E5%B7%9E%E5%B9%B3%E6%B1%9F%E4%B9%A6%E9%A6%99%E5%BA%9C%E9%82%B8%E9%85%92%E5%BA%97" target="_blank">苏州平江书香府邸酒店</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%8B%AE%E5%AD%90%E6%9E%97" target="_blank">狮子林</a>/<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%8B%99%E6%94%BF%E5%9B%AD" target="_blank">拙政园</a>. **Mode of Transport:** 步行 (Walking).</li>
+                    <li><code>13:00 - 17:00 (园林战略)</code> : 游览<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%8B%99%E6%94%BF%E5%9B%AD" target="_blank">拙政园</a>与<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%8B%AE%E5%AD%90%E6%9E%97" target="_blank">狮子林</a>。
+                        <ul>
+                            <li><strong>🎯 核心强攻:</strong> <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%8B%AE%E5%AD%90%E6%9E%97" target="_blank">狮子林</a> (假山迷宫)。告诉男孩这是一个“古代立体跑酷地图”，互动感与趣味性拉满。</li>
+                            <li><strong>辅助游览:</strong> <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%8B%99%E6%94%BF%E5%9B%AD" target="_blank">拙政园</a> (走马观花感受大气，防审美疲劳)。</li>
+                        </ul>
+                    </li>
+                    <li>🚕 <strong>晚餐接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%8B%AE%E5%AD%90%E6%9E%97" target="_blank">狮子林</a>/<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%8B%99%E6%94%BF%E5%9B%AD" target="_blank">拙政园</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%96%B0%E6%A2%85%E5%8D%8E%E9%A4%90%E5%8E%85\(%E8%A7%82%E5%89%8D%E8%A1%97%E5%BA%97\)" target="_blank">新梅华餐厅(观前街店)</a>. **Mode of Transport:** 滴滴出行 (DiDi) 或 步行.</li>
+                    <li><code>晚餐</code> : 前往 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%96%B0%E6%A2%85%E5%8D%8E%E9%A4%90%E5%8E%85\(%E8%A7%82%E5%89%8D%E8%A1%97%E5%BA%97\)" target="_blank">新梅华餐厅(观前街店)</a> (高性价比平替)。必点少糖版响油鳝糊、清蒸白鱼等。</li>
+                    <li><code>晚间休闲</code> : 酒店楼下 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%B9%B3%E6%B1%9F%E8%B7%AF%E5%8E%86%E5%8F%B2%E8%A1%97%E5%8C%BA" target="_blank">平江路历史街区</a> 散步。买“竹筒奶茶”或梅花糕，感受古街夜生活。</li>
+                </ul>`
+            },
+            {
+                day: 8, title: "斜塔寻宝与反向游山塘", icon: "🏯",
+                html: `<h3>Day 8 (12.4 周五): 斜塔寻宝与“反向游山塘”</h3>
+                <ul>
+                    <li>🚕 <strong>早晨去程接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%8B%8F%E5%B7%9E%E5%B9%B3%E6%B1%9F%E4%B9%A6%E9%A6%99%E5%BA%9C%E9%82%B8%E9%85%92%E5%BA%97" target="_blank">苏州平江书香府邸酒店</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%99%8E%E4%B8%98%E5%B1%B1%E9%A3%8E%E6%99%AF%E5%90%8D%E8%83%9C%E5%8C%BA" target="_blank">虎丘山风景名胜区</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi). (车程约 20 分钟，打车约 ~$5-$8 SGD，避开复杂的公交线路)。</li>
+                    <li><code>08:30 - 11:30</code> : 游览<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%99%8E%E4%B8%98%E5%B1%B1%E9%A3%8E%E6%99%AF%E5%90%8D%E8%83%9C%E5%8C%BA" target="_blank">虎丘山风景名胜区</a>。科普这是**“中国的比萨斜塔 (Leaning Tower of China)”**，重点探寻内部的“试剑石”等武侠传说景点。</li>
+                    <li>🚕 <strong>跨景点接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%99%8E%E4%B8%98%E5%B1%B1%E9%A3%8E%E6%99%AF%E5%90%8D%E8%83%9C%E5%8C%BA" target="_blank">虎丘山风景名胜区</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%8B%8F%E5%B7%9E%E5%8D%9A%E7%89%A9%E9%A6%86\(%E6%9C%AC%E9%A6%86\)" target="_blank">苏州博物馆(本馆)</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi).</li>
+                    <li><code>14:00 - 17:00</code> : 参观<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%8B%8F%E5%B7%9E%E5%8D%9A%E7%89%A9%E9%A6%86\(%E6%9C%AC%E9%A6%86\)" target="_blank">苏州博物馆(本馆)</a> (需提前7天抢票)。引导孩子重点欣赏 贝聿铭的现代几何建筑设计。</li>
+                    <li>🚕 <strong>傍晚接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%8B%8F%E5%B7%9E%E5%8D%9A%E7%89%A9%E9%A6%86\(%E6%9C%AC%E9%A6%86\)" target="_blank">苏州博物馆(本馆)</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%83%E9%87%8C%E5%B1%B1%E5%A1%98%E6%99%AF%E5%8C%BA" target="_blank">七里山塘景区</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi) 或 轨道交通 (Metro) 4号线转2号线. (距离很近，推荐打车。若遇晚高峰严重拥堵，果断带男孩钻地铁)。</li>
+                    <li><code>17:00 - 20:30 (高阶防拥堵战术)</code> : 游览 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%83%E9%87%8C%E5%B1%B1%E5%A1%98%E6%99%AF%E5%8C%BA" target="_blank">七里山塘景区</a> 夜景。
+                        <ul>
+                            <li><strong>🚨 避坑核心:</strong> 19:00后的山塘街极度拥挤。务必在 17:00 (天刚擦黑前) 抵达。</li>
+                            <li><strong>战略占位:</strong> 直接找一家临河的二楼餐厅吃晚餐。俯瞰红灯笼亮起，吃完直接打车回酒店。</li>
+                        </ul>
+                    </li>
+                    <li>🚇 <strong>夜间返程接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%83%E9%87%8C%E5%B1%B1%E5%A1%98%E6%99%AF%E5%8C%BA" target="_blank">七里山塘景区</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%8B%8F%E5%B7%9E%E5%B9%B3%E6%B1%9F%E4%B9%A6%E9%A6%99%E5%BA%9C%E9%82%B8%E9%85%92%E5%BA%97" target="_blank">苏州平江书香府邸酒店</a>. <strong>Mode of Transport:</strong> 轨道交通 (Metro) 2号线转4号线 (察院场站/临顿路站下). (战术理由：山塘街晚上出来极难打车，直接坐地铁回平江路最快)。</li>
+                </ul>`
+            },
+            {
+                day: 9, title: "转场杭州，拥抱茶园", icon: "🍵",
+                html: `<h3>Day 9 (12.5 周六): 跨城转场，拥抱茶园与繁华夜市</h3>
+                <ul>
+                    <li>🚕 <strong>前往车站:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%8B%8F%E5%B7%9E%E5%B9%B3%E6%B1%9F%E4%B9%A6%E9%A6%99%E5%BA%9C%E9%82%B8%E9%85%92%E5%BA%97" target="_blank">苏州平江书香府邸酒店</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%8B%8F%E5%B7%9E%E7%AB%99" target="_blank">苏州站</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi) 6座商务车 或 分两辆快车. (车程仅 15 分钟，需提前叫车装载行李)。</li>
+                    <li>🚄 <strong>跨城接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%8B%8F%E5%B7%9E%E7%AB%99" target="_blank">苏州站</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%9D%AD%E5%B7%9E%E4%B8%9C%E7%AB%99" target="_blank">杭州东站</a>. <strong>Mode of Transport:</strong> 高铁 (High-Speed Rail).</li>
+                    <li><code>10:00 - 11:30</code> : <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%8B%8F%E5%B7%9E%E7%AB%99" target="_blank">苏州站</a> ➔ <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%9D%AD%E5%B7%9E%E4%B8%9C%E7%AB%99" target="_blank">杭州东站</a> (高铁)。 (请执行大件行李抢位战术)</li>
+                    <li>🚇 <strong>前往杭州大本营:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%9D%AD%E5%B7%9E%E4%B8%9C%E7%AB%99" target="_blank">杭州东站</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%BA%9A%E6%9C%B5S%E9%85%92%E5%BA%97\(%E6%9D%AD%E5%B7%9E%E8%A5%BF%E6%B9%96%E6%B9%96%E6%BB%A8%E5%BA%97\)" target="_blank">亚朵S酒店(杭州西湖湖滨店)</a>. <strong>Mode of Transport:</strong> 轨道交通 (Metro) 1号线直达. (战术理由：杭州东站排队打车可能需要 30 分钟以上！1号线直通龙翔桥站，不仅便宜，而且时间绝对可控)。</li>
+                    <li><code>12:00 - 13:00</code> : 抵达湖滨商圈酒店办理入住。</li>
+                    <li>🚕 <strong>下午进山:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%BA%9A%E6%9C%B5S%E9%85%92%E5%BA%97\(%E6%9D%AD%E5%B7%9E%E8%A5%BF%E6%B9%96%E6%B9%96%E6%BB%A8%E5%BA%97\)" target="_blank">亚朵S酒店(杭州西湖湖滨店)</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E9%BE%99%E4%BA%95%E6%9D%91" target="_blank">龙井村</a>/<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%AD%E5%9B%BD%E8%8C%B6%E5%8F%B6%E5%8D%9A%E7%89%A9%E9%A6%86\(%E9%BE%99%E4%BA%95%E9%A6%86%E5%8C%BA\)" target="_blank">中国茶叶博物馆(龙井馆区)</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi). (约 30 分钟进山，直达茶园)。</li>
+                    <li><code>14:30 - 17:30</code> : <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%AD%E5%9B%BD%E8%8C%B6%E5%8F%B6%E5%8D%9A%E7%89%A9%E9%A6%86\(%E9%BE%99%E4%BA%95%E9%A6%86%E5%8C%BA\)" target="_blank">中国茶叶博物馆(龙井馆区)</a> 或 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E9%BE%99%E4%BA%95%E6%9D%91" target="_blank">龙井村</a>品茶。</li>
+                    <li><code>晚餐</code> : <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%BB%BF%E8%8C%B6%E9%A4%90%E5%8E%85\(%E9%BE%99%E4%BA%95%E8%B7%AF%E6%80%BB%E5%BA%97\)" target="_blank">绿茶餐厅(龙井路总店)</a>。</li>
+                    <li>🚕 <strong>夜间接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%BB%BF%E8%8C%B6%E9%A4%90%E5%8E%85\(%E9%BE%99%E4%BA%95%E8%B7%AF%E6%80%BB%E5%BA%97\)" target="_blank">绿茶餐厅(龙井路总店)</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%AD%A6%E6%9E%97%E5%A4%9C%E5%B8%82" target="_blank">武林夜市</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi).</li>
+                    <li><code>夜间体验 (19:30+)</code> : 返回市中心，前往 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%AD%A6%E6%9E%97%E5%A4%9C%E5%B8%82" target="_blank">武林夜市</a>。感受杭州最浓烟火气、街头小吃与潮玩淘宝，男孩们绝对喜欢。</li>
+                </ul>`
+            },
+            {
+                day: 10, title: "西湖荡舟与张艺谋大秀", icon: "⛵",
+                html: `<h3>Day 10 (12.6 周日): 西湖荡舟与张艺谋水上大秀</h3>
+                <ul>
+                    <li>🚶 <strong>早晨游湖接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%BA%9A%E6%9C%B5S%E9%85%92%E5%BA%97\(%E6%9D%AD%E5%B7%9E%E8%A5%BF%E6%B9%96%E6%B9%96%E6%BB%A8%E5%BA%97\)" target="_blank">亚朵S酒店(杭州西湖湖滨店)</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%A5%BF%E6%B9%96%E6%B8%B8%E8%88%B9%E7%A0%81%E5%A4%B4" target="_blank">西湖游船码头</a>. <strong>Mode of Transport:</strong> 步行 (Walking). (下楼走几分钟直接抵达湖边)。</li>
+                    <li><code>09:30 - 12:30</code> : <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%A5%BF%E6%B9%96%E9%A3%8E%E6%99%AF%E5%90%8D%E8%83%9C%E5%8C%BA" target="_blank">西湖</a>漫步，租用 **电动自开船** 游湖 (男孩掌舵，拒绝体力消耗)。</li>
+                    <li><code>午餐</code> : <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%A5%BC%E5%A4%96%E6%A5%BC\(%E5%AD%A4%E5%B1%B1%E8%B7%AF%E5%BA%97\)" target="_blank">楼外楼(孤山路店)</a> (国宴东坡肉、叫花鸡)。</li>
+                    <li>🛺 <strong>中午跨景接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%A5%BC%E5%A4%96%E6%A5%BC\(%E5%AD%A4%E5%B1%B1%E8%B7%AF%E5%BA%97\)" target="_blank">楼外楼(孤山路店)</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E9%9B%B7%E5%B3%B0%E5%A1%94" target="_blank">雷峰塔</a>. <strong>Mode of Transport:</strong> 西湖观光电瓶车 (West Lake Sightseeing Battery Car). (战术理由：西湖极大！吃完饭绝不要让男孩们走路过去。在路边招手即停的观光车沿湖飞驰，约 ￥10-20 RMB/人，凉爽又省力)。</li>
+                    <li><code>14:30 - 15:30</code> : 登顶 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E9%9B%B7%E5%B3%B0%E5%A1%94" target="_blank">雷峰塔</a> (乘现代扶梯/直梯)，上帝视角俯瞰西湖。</li>
+                    <li><code>15:30 - 16:30</code> : 步行至 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E9%95%BF%E6%A1%A5%E5%85%AC%E5%9B%AD" target="_blank">长桥公园</a>，抢占夕阳机位，拍摄经典的“雷峰夕照”绝美倒影。</li>
+                    <li><code>晚餐</code> : 提前至 17:30 用餐 (<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%96%B0%E7%99%BD%E9%B9%BF%E9%A4%90%E5%8E%85\(%E8%A5%BF%E6%B9%96%E6%B9%96%E6%BB%A8%E5%BA%97\)" target="_blank">新白鹿餐厅(西湖湖滨店)</a>)，以确保时间充裕。</li>
+                    <li>🚕 <strong>晚间看秀接驳:</strong> From 晚餐地点(<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%96%B0%E7%99%BD%E9%B9%BF%E9%A4%90%E5%8E%85\(%E8%A5%BF%E6%B9%96%E6%B9%96%E6%BB%A8%E5%BA%97\)" target="_blank">新白鹿餐厅(西湖湖滨店)</a>) to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%9C%80%E5%BF%86%E6%98%AF%E6%9D%AD%E5%B7%9E\(%E6%BC%94%E5%87%BA\)" target="_blank">最忆是杭州(演出)</a> 场地 (<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%B2%B3%E5%BA%99" target="_blank">岳庙</a>周边). <strong>Mode of Transport:</strong> 滴滴出行 (DiDi) 或 共享单车 (视距离与交通管制而定). (战术提醒：演出前周边极易堵车，需预留 40 分钟以上的路程时间)。</li>
+                    <li><code>核心体验 (19:30 - 20:30)</code> : 印象西湖**《<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%9C%80%E5%BF%86%E6%98%AF%E6%9D%AD%E5%B7%9E\(%E6%BC%94%E5%87%BA\)" target="_blank">最忆是杭州(演出)</a>》**水上大秀。 (⚠️ 务必提前 1-2 周预订锁定座位)</li>
+                </ul>`
+            },
+            {
+                day: 11, title: "缆车祈福与千古情大秀", icon: "🚠",
+                html: `<h3>Day 11 (12.7 周一): 缆车祈福与千古情大秀</h3>
+                <ul>
+                    <li>🚕 <strong>早晨进山接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%BA%9A%E6%9C%B5S%E9%85%92%E5%BA%97\(%E6%9D%AD%E5%B7%9E%E8%A5%BF%E6%B9%96%E6%B9%96%E6%BB%A8%E5%BA%97\)" target="_blank">亚朵S酒店(杭州西湖湖滨店)</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%8C%97%E9%AB%98%E5%B3%B0%E7%B4%A2%E9%81%93" target="_blank">北高峰索道</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi). (战术理由：直接打车到索道口，把好钢用在刀刃上，节省腿力体验后续项目。)</li>
+                    <li><code>09:00 - 12:30</code> : “海陆空”立体玩法: 乘坐 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%8C%97%E9%AB%98%E5%B3%B0%E7%B4%A2%E9%81%93" target="_blank">北高峰索道</a> 直达山顶 ➔ 参观<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%81%B5%E9%A1%BA%E5%AF%BA" target="_blank">灵顺寺</a> ➔ 步行/缆车下山 ➔ 顺势游览 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%81%B5%E9%9A%90%E5%AF%BA" target="_blank">灵隐寺</a> & <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E9%A3%9E%E6%9D%A5%E5%B3%B0" target="_blank">飞来峰</a> (石窟探秘)。</li>
+                    <li><code>午餐</code> : <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%9F%A5%E5%91%B3%E8%A7%82%C2%B7%E5%91%B3%E5%BA%84\(%E6%9D%A8%E5%85%AC%E5%A0%A4%E5%BA%97\)" target="_blank">知味观·味庄(杨公堤店)</a> (传统小吃)。</li>
+                    <li>🚕 <strong>跨区看秀接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%81%B5%E9%9A%90%E5%AF%BA" target="_blank">灵隐寺</a>/<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E9%A3%9E%E6%9D%A5%E5%B3%B0" target="_blank">飞来峰</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%9D%AD%E5%B7%9E%E5%AE%8B%E5%9F%8E" target="_blank">杭州宋城</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi). (战术理由：距离较远约12公里，打车最直接，让孩子们在车上吹空调休息20分钟，迅速回血。)</li>
+                    <li><code>15:30 - 20:20</code> : 游览<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%9D%AD%E5%B7%9E%E5%AE%8B%E5%9F%8E" target="_blank">杭州宋城</a> (黄金 4.5 小时实战指南)
+                        <ul>
+                            <li><code>15:30 - 17:30 (沉浸式游园)</code> : 优先排队体验高互动项目（《大地震》5D实景剧场、步步惊心鬼屋）。</li>
+                            <li><code>17:30 - 18:20 (园内晚餐)</code> : 在“市井街”吃平价特色小吃，欣赏古镇夜景。</li>
+                            <li>🎪 <code>19:20 - 20:20 (核心大秀)</code> : 观看 **《<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%9D%AD%E5%B7%9E%E5%8D%83%E5%8F%A4%E6%83%85" target="_blank">杭州千古情</a>》**（⚠️ 务必锁定此黄金场次，完美衔接）。</li>
+                        </ul>
+                    </li>
+                    <li>🚕 <strong>夜间返程接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%9D%AD%E5%B7%9E%E5%AE%8B%E5%9F%8E" target="_blank">杭州宋城</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%BA%9A%E6%9C%B5S%E9%85%92%E5%BA%97\(%E6%9D%AD%E5%B7%9E%E8%A5%BF%E6%B9%96%E6%B9%96%E6%BB%A8%E5%BA%97\)" target="_blank">亚朵S酒店(杭州西湖湖滨店)</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi) 快车.</li>
+                </ul>`
+            },
+            {
+                day: 12, title: "五千年良渚与班师回朝", icon: "🏛️",
+                html: `<h3>Day 12 (12.8 周二): 五千年古城与班师回朝</h3>
+                <ul>
+                    <li>🚕 <strong>郊区遗址接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%BA%9A%E6%9C%B5S%E9%85%92%E5%BA%97\(%E6%9D%AD%E5%B7%9E%E8%A5%BF%E6%B9%96%E6%B9%96%E6%BB%A8%E5%BA%97\)" target="_blank">亚朵S酒店(杭州西湖湖滨店)</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%89%AF%E6%B8%9A%E5%8F%A4%E5%9F%8E%E9%81%97%E5%9D%80%E5%85%AC%E5%9B%AD" target="_blank">良渚古城遗址公园</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi). (战术理由：良渚在杭州西北郊区，距离市中心约 25km，打车直达最省时，约 45-60 分钟。)</li>
+                    <li><code>09:30 - 13:00</code> : <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%89%AF%E6%B8%9A%E5%8F%A4%E5%9F%8E%E9%81%97%E5%9D%80%E5%85%AC%E5%9B%AD" target="_blank">良渚古城遗址公园</a>。</li>
+                    <li>🚕 <strong>前往车站接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%89%AF%E6%B8%9A%E5%8F%A4%E5%9F%8E%E9%81%97%E5%9D%80%E5%85%AC%E5%9B%AD" target="_blank">良渚古城遗址公园</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%9D%AD%E5%B7%9E%E4%B8%9C%E7%AB%99" target="_blank">杭州东站</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi) 6座商务车 或 分两车.</li>
+                    <li>🚄 <strong>跨城高铁接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%9D%AD%E5%B7%9E%E4%B8%9C%E7%AB%99" target="_blank">杭州东站</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E8%99%B9%E6%A1%A5%E7%AB%99" target="_blank">上海虹桥站</a>. <strong>Mode of Transport:</strong> 高铁 (High-Speed Rail).</li>
+                    <li><code>15:00 - 16:30</code> : <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%9D%AD%E5%B7%9E%E4%B8%9C%E7%AB%99" target="_blank">杭州东站</a> ➔ <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E8%99%B9%E6%A1%A5%E7%AB%99" target="_blank">上海虹桥站</a> (高铁)。</li>
+                    <li>🚇 <strong>浦西安顿接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E8%99%B9%E6%A1%A5%E7%AB%99" target="_blank">上海虹桥站</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%A1%94%E5%AD%90%E6%B0%B4%E6%99%B6\(%E4%B8%8A%E6%B5%B7%E4%BA%BA%E6%B0%91%E5%B9%BF%E5%9C%BA%E5%BA%97\)" target="_blank">桔子水晶(上海人民广场店)</a>. <strong>Mode of Transport:</strong> 轨道交通 (Metro) 2号线直达. (战术理由：虹桥火车站排队打车极度耗时且大概率遇上傍晚市区大塞车。2号线一车到底直达人民广场约 35 分钟，不受交通影响，是最高效的接驳方式。若行李实在太多，请提前在 Trip.com 预订接站商务车。)</li>
+                    <li><code>16:30 - 17:30</code> : 抵达上海浦西市中心酒店办理入住。</li>
+                    <li>📦 <strong>Package Collection</strong> : 在前台领取 Day 2 晚网购的 客制化键盘、充电宝等所有快递包裹。</li>
+                    <li><code>晚餐</code> : <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%BB%BA%E5%9B%BD%E7%81%AB%E9%94%85" target="_blank">建国火锅</a> 或 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%B0%8F%E5%8D%97%E5%9B%BD" target="_blank">小南国</a>。</li>
+                </ul>`
+            },
+            {
+                day: 13, title: "梧桐漫步与江心夜景", icon: "🏙️",
+                html: `<h3>Day 13 (12.9 周三): 梧桐漫步与江心夜景 (City Walk & Cruise Hack)</h3>
+                <ul>
+                    <li>🚇 <strong>黄金起点接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%A1%94%E5%AD%90%E6%B0%B4%E6%99%B6\(%E4%B8%8A%E6%B5%B7%E4%BA%BA%E6%B0%91%E5%B9%BF%E5%9C%BA%E5%BA%97\)" target="_blank">桔子水晶(上海人民广场店)</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%BA%A4%E9%80%9A%E5%A4%A7%E5%AD%A6%E7%AB%99" target="_blank">交通大学站</a>. <strong>Mode of Transport:</strong> 轨道交通 (Metro) 1/2/8号线转10/11号线.</li>
+                    <li><code>下午 (黄金步行路线)</code> : 地铁<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%BA%A4%E9%80%9A%E5%A4%A7%E5%AD%A6%E7%AB%99" target="_blank">交通大学站</a>出发 ➔ 打卡百年 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%AD%A6%E5%BA%B7%E5%A4%A7%E6%A5%BC" target="_blank">武康大楼</a> ➔ 漫步<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%AD%A6%E5%BA%B7%E8%B7%AF" target="_blank">武康路</a>/<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%AE%89%E7%A6%8F%E8%B7%AF" target="_blank">安福路</a> (感受法式风情老洋房)。</li>
+                    <li>🍦 <strong>男孩激励机制:</strong> 沿途用网红美食作为补给点 (如 Luneurs 冰淇淋，或 B&C 牛角包)。</li>
+                    <li>🚇 <strong>过江接驳:</strong> From 浦西市区 to 浦东<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E9%99%86%E5%AE%B6%E5%98%B4" target="_blank">陆家嘴</a> (<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E9%AD%94%E9%83%BD%E4%B8%89%E4%BB%B6%E5%A5%97" target="_blank">魔都三件套</a>). <strong>Mode of Transport:</strong> 轨道交通 (Metro) 2号线/14号线直达陆家嘴. (战术理由：傍晚跨江极易拥堵，钻地铁过江最快。)</li>
+                    <li>🚶 <strong>步行渡口接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E9%99%86%E5%AE%B6%E5%98%B4" target="_blank">陆家嘴</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%9C%E6%98%8C%E8%B7%AF%E6%B8%A1%E5%8F%A3" target="_blank">东昌路渡口</a>. <strong>Mode of Transport:</strong> 步行 (Walking).</li>
+                    <li>🚢 <strong>晚上 (价值猎手必杀技 - 2元绝美轮渡)</strong> : 傍晚前往浦东<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E9%99%86%E5%AE%B6%E5%98%B4" target="_blank">陆家嘴</a>仰望“<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E9%AD%94%E9%83%BD%E4%B8%89%E4%BB%B6%E5%A5%97" target="_blank">魔都三件套</a>” ➔ 走到江边 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%9C%E6%98%8C%E8%B7%AF%E6%B8%A1%E5%8F%A3" target="_blank">东昌路渡口</a> ➔ <strong>Mode of Transport:</strong> 市井轮渡 (Ferry)。 刷交通卡仅需 ￥2 RMB (约 $0.4 SGD) 横跨黄浦江至 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E9%87%91%E9%99%B5%E4%B8%9C%E8%B7%AF%E6%B8%A1%E5%8F%A3" target="_blank">金陵东路渡口</a>。获得与两三百元豪华游船完全一模一样的绝美视角！</li>
+                </ul>`
+            },
+            {
+                day: 14, title: "赛博朋克与国潮平替", icon: "🤖",
+                html: `<h3>Day 14 (12.10 周四): 赛博朋克与国潮平替 (Bugis/Suntec Vibe)</h3>
+                <ul>
+                    <li>🚶 <strong>二次元接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%A1%94%E5%AD%90%E6%B0%B4%E6%99%B6\(%E4%B8%8A%E6%B5%B7%E4%BA%BA%E6%B0%91%E5%B9%BF%E5%9C%BA%E5%BA%97\)" target="_blank">桔子水晶(上海人民广场店)</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%99%BE%E8%81%94ZX%E5%88%9B%E8%B6%A3%E5%9C%BA" target="_blank">百联ZX创趣场</a>. <strong>Mode of Transport:</strong> 步行 (Walking) 仅需几分钟.</li>
+                    <li>🤖 <strong>上午 (纯二次元主场)</strong> : 前往全国最大二次元商场 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%99%BE%E8%81%94ZX%E5%88%9B%E8%B6%A3%E5%9C%BA" target="_blank">百联ZX创趣场</a>。逛万代官方旗舰店、手办盲盒，用省下的滑雪预算为男孩挑选 客制化 PBT 键帽。 (若 Day 2 走了 Plan B，可替换为<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E5%8D%9A%E7%89%A9%E9%A6%86" target="_blank">上海博物馆</a>或<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E8%B1%AB%E5%9B%AD" target="_blank">豫园</a>)</li>
+                    <li>👟 <strong>中午 (国潮平替)</strong> : 沿<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%8D%97%E4%BA%AC%E8%B7%AF%E6%AD%A5%E8%A1%8C%E8%A1%97" target="_blank">南京路步行街</a>前往 **李宁/安踏** 超级旗舰店。为男孩选购顶级篮球鞋/运动鞋。</li>
+                    <li>🚇 <strong>极客试飞接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%8D%97%E4%BA%AC%E8%B7%AF%E6%AD%A5%E8%A1%8C%E8%A1%97" target="_blank">南京路步行街</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%A4%A7%E7%96%86\(%E4%B8%8A%E6%B5%B7%E6%96%B0%E5%A4%A9%E5%9C%B0%E6%97%97%E8%88%B0%E5%BA%97\)" target="_blank">大疆(上海新天地旗舰店)</a> (<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%96%B0%E5%A4%A9%E5%9C%B0" target="_blank">新天地</a>). <strong>Mode of Transport:</strong> 轨道交通 (Metro) 10号线/1号线.</li>
+                    <li>🚁 <strong>下午 (极客试飞)</strong> : 坐地铁至<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%96%B0%E5%A4%A9%E5%9C%B0" target="_blank">新天地</a>，前往 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%A4%A7%E7%96%86\(%E4%B8%8A%E6%B5%B7%E6%96%B0%E5%A4%A9%E5%9C%B0%E6%97%97%E8%88%B0%E5%BA%97\)" target="_blank">大疆(上海新天地旗舰店)</a>。在两层楼高的 室内试飞笼 里让男孩亲自操控最新无人机。</li>
+                    <li>🚕 <strong>汉服夜宴接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%96%B0%E5%A4%A9%E5%9C%B0" target="_blank">新天地</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%AE%AB%E5%AE%B4\(%E4%B8%8A%E6%B5%B7%E5%BA%97\)" target="_blank">宫宴(上海店)</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi). (战术理由：需提前换装，打车精准控制抵达时间。)</li>
+                    <li>👑 <strong>傍晚 (沉浸式汉服夜宴)</strong> : 前往 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%AE%AB%E5%AE%B4\(%E4%B8%8A%E6%B5%B7%E5%BA%97\)" target="_blank">宫宴(上海店)</a> 就餐。
+                        <ul>
+                            <li>🚨 <strong>实操提醒:</strong> 务必比预订时间 <strong>提前 1.5 小时 (约 17:00)</strong> 抵达。抢先挑选汉服、做发妆并拍摄全家福。</li>
+                        </ul>
+                    </li>
+                    <li>🚕 <strong>夜宴返程接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%AE%AB%E5%AE%B4\(%E4%B8%8A%E6%B5%B7%E5%BA%97\)" target="_blank">宫宴(上海店)</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%A1%94%E5%AD%90%E6%B0%B4%E6%99%B6\(%E4%B8%8A%E6%B5%B7%E4%BA%BA%E6%B0%91%E5%B9%BF%E5%9C%BA%E5%BA%97\)" target="_blank">桔子水晶(上海人民广场店)</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi) 或 步行.</li>
+                </ul>`
+            },
+            {
+                day: 15, title: "终极扫货与魔都之巅", icon: "🛍️",
+                html: `<h3>Day 15 (12.11 周五): 终极扫货与魔都之巅 (The "VivoCity" Pivot)</h3>
+                <ul>
+                    <li>🚇 <strong>终极扫货接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%A1%94%E5%AD%90%E6%B0%B4%E6%99%B6\(%E4%B8%8A%E6%B5%B7%E4%BA%BA%E6%B0%91%E5%B9%BF%E5%9C%BA%E5%BA%97\)" target="_blank">桔子水晶(上海人民广场店)</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E7%8E%AF%E7%90%83%E6%B8%AF" target="_blank">上海环球港</a>. <strong>Mode of Transport:</strong> 轨道交通 (Metro) 3/4/13号线 直达金沙江路站 或 滴滴出行.</li>
+                    <li><code>09:30 - 12:30</code> : <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E7%8E%AF%E7%90%83%E6%B8%AF" target="_blank">上海环球港</a> 终极扫货大作战。</li>
+                    <li>🧭 <strong>路线指南 (负重管理):</strong> “自上而下”扫荡法。前 2 小时先逛 KKV 和 TOP TOY；最后 1 小时集中攻克顺电 (吉他) 和盒马 (茶叶)，买完直接出门打车，绝不拎着逛街！</li>
+                    <li>🛒 <strong>价值猎手扫货矩阵:</strong>
+                        <ul>
+                            <li><strong>KKV:</strong> Kaco/得力 凝胶笔 (~$0.4-$0.8/支)。按“盒”囤货，极致顺滑。</li>
+                            <li><strong>TOP TOY:</strong> 国产IP盲盒/高达 (~$8-$15/个)。无进口溢价。</li>
+                            <li><a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E7%9B%92%E9%A9%AC%E9%B2%9C%E7%94%9F" target="_blank">盒马鲜生</a>: 平价袋装名茶/零食 (~$10-$20/包)。</li>
+                            <li><strong>顺电 (Sundan):</strong> LiberLive C2 智能吉他 (~$450-$490)。出示护照开退税单。</li>
+                        </ul>
+                    </li>
+                    <li>💳 <strong>退税防线</strong> : 单笔消费满 ￥500 时，务必询问店员是否可开离境退税单。</li>
+                    <li>🚕 <strong>负重折返接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E7%8E%AF%E7%90%83%E6%B8%AF" target="_blank">上海环球港</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%A1%94%E5%AD%90%E6%B0%B4%E6%99%B6\(%E4%B8%8A%E6%B5%B7%E4%BA%BA%E6%B0%91%E5%B9%BF%E5%9C%BA%E5%BA%97\)" target="_blank">桔子水晶(上海人民广场店)</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi). (战术理由：买完吉他和伴手礼后绝对不能拎着逛街，直接打车把沉重的战利品放回酒店房间。)</li>
+                    <li>🚇 <strong>魔都之巅接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%A1%94%E5%AD%90%E6%B0%B4%E6%99%B6\(%E4%B8%8A%E6%B5%B7%E4%BA%BA%E6%B0%91%E5%B9%BF%E5%9C%BA%E5%BA%97\)" target="_blank">桔子水晶(上海人民广场店)</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E4%B8%AD%E5%BF%83%E5%A4%A7%E5%8E%A6" target="_blank">上海中心大厦</a>. <strong>Mode of Transport:</strong> 轨道交通 (Metro) 2号线直达陆家嘴.</li>
+                    <li><code>下午</code> : <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E4%B8%AD%E5%BF%83%E5%A4%A7%E5%8E%A6" target="_blank">上海中心大厦</a> (118层)。</li>
+                    <li><code>晚餐</code> : <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%85%A8%E8%81%9A%E5%BE%B7" target="_blank">全聚德</a> (百年烤鸭)。</li>
+                    <li>🚕 <strong>看秀接驳:</strong> From 晚餐(<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E5%85%A8%E8%81%9A%E5%BE%B7" target="_blank">全聚德</a>) to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3DERA%E6%97%B6%E7%A9%BA%E4%B9%8B%E6%97%852" target="_blank">ERA 时空之旅 2</a> (<a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E9%A9%AC%E6%88%8F%E5%9F%8E" target="_blank">上海马戏城</a>). <strong>Mode of Transport:</strong> 滴滴出行 (DiDi) 或 轨道交通 (Metro) 1号线直达上海马戏城站.</li>
+                    <li><code>20:00</code> : <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3DERA%E6%97%B6%E7%A9%BA%E4%B9%8B%E6%97%852" target="_blank">ERA 时空之旅 2</a> 杂技秀。</li>
+                    <li>🚕 <strong>夜间返程接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3DERA%E6%97%B6%E7%A9%BA%E4%B9%8B%E6%97%852" target="_blank">ERA 时空之旅 2</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%A1%94%E5%AD%90%E6%B0%B4%E6%99%B6\(%E4%B8%8A%E6%B5%B7%E4%BA%BA%E6%B0%91%E5%B9%BF%E5%9C%BA%E5%BA%97\)" target="_blank">桔子水晶(上海人民广场店)</a>. <strong>Mode of Transport:</strong> 滴滴出行 (DiDi).</li>
+                </ul>`
+            },
+            {
+                day: 16, title: "返程新加坡", icon: "✈️",
+                html: `<h3>Day 16 (12.12 周六): 返程新加坡</h3>
+                <ul>
+                    <li><code>08:30 - 10:00</code> : 酒店早餐，完成最后行李装箱。 (核对是否拿到了前台代收的定制眼镜)</li>
+                    <li>🚐 <strong>终极送机接驳:</strong> From <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E6%A1%94%E5%AD%90%E6%B0%B4%E6%99%B6\(%E4%B8%8A%E6%B5%B7%E4%BA%BA%E6%B0%91%E5%B9%BF%E5%9C%BA%E5%BA%97\)" target="_blank">桔子水晶(上海人民广场店)</a> to <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E6%B5%A6%E4%B8%9C%E5%9B%BD%E9%99%85%E6%9C%BA%E5%9C%BA" target="_blank">上海浦东国际机场</a>. <strong>Mode of Transport:</strong> 7座 MPV 包车 (Trip.com 预订). (战术理由：最后一天满载而归，花小钱买情绪稳定。专车准时在酒店门口接送，直达航站楼出发层，约 45-60 分钟，费用约 ~$40-55 SGD。)</li>
+                    <li><code>10:30</code> : 乘坐预订好的 **MPV 送机服务** 前往 <a href="https://www.google.com/search?q=https://www.amap.com/ssr/search/poi_detail%3Fquery_type%3DTQUERY%26query%3D%E4%B8%8A%E6%B5%B7%E6%B5%A6%E4%B8%9C%E5%9B%BD%E9%99%85%E6%9C%BA%E5%9C%BA" target="_blank">上海浦东国际机场</a>。</li>
+                    <li><code>11:30</code> : 抵达机场。海关柜台核验退税 ➔ 办理 SQ831 值机 ➔ 退税柜台领钱 (Alipay)。</li>
+                    <li><code>13:50</code> : SQ831 起飞返回新加坡。</li>
+                </ul>`
+            }
+        ];
+
+        // ==========================================
+        // APPLICATION LOGIC
+        // ==========================================
+
+        function switchTab(id) {
+            ['overview', 'prep', 'daily'].forEach(tab => {
+                document.getElementById(`tab-${tab}`).classList.add('hidden');
+                document.getElementById(`btn-${tab}`).classList.replace('nav-btn-active', 'nav-btn-inactive');
+            });
+            document.getElementById(`tab-${id}`).classList.remove('hidden');
+            document.getElementById(`btn-${id}`).classList.replace('nav-btn-inactive', 'nav-btn-active');
+            
+            if(id === 'overview') renderChart();
+        }
+
+        function initPrep() {
+            const list = document.getElementById('prep-list');
+            prepData.forEach((d, i) => {
+                const btn = document.createElement('button');
+                btn.className = `w-full text-left p-3 rounded-lg text-sm transition-all hover:bg-slate-100 ${i === 0 ? 'master-item-active font-bold' : ''}`;
+                btn.innerText = d.title;
+                btn.onclick = () => {
+                    document.querySelectorAll('#prep-list button').forEach(b => b.classList.remove('master-item-active', 'font-bold'));
+                    btn.classList.add('master-item-active', 'font-bold');
+                    document.getElementById('prep-content').innerHTML = d.html;
+                };
+                list.appendChild(btn);
+            });
+            document.getElementById('prep-content').innerHTML = prepData[0].html;
+        }
+
+        function initDaily() {
+            const list = document.getElementById('daily-list');
+            dailyData.forEach((d, i) => {
+                const btn = document.createElement('button');
+                btn.className = `w-full flex justify-between items-center p-3 rounded-lg text-sm transition-all hover:bg-slate-100 ${i === 0 ? 'master-item-active font-bold' : ''}`;
+                btn.innerHTML = `<span>Day ${d.day}: ${d.title}</span><span class="text-xl">${d.icon}</span>`;
+                btn.onclick = () => {
+                    document.querySelectorAll('#daily-list button').forEach(b => b.classList.remove('master-item-active', 'font-bold'));
+                    btn.classList.add('master-item-active', 'font-bold');
+                    document.getElementById('daily-content').innerHTML = d.html;
+                };
+                list.appendChild(btn);
+            });
+            document.getElementById('daily-content').innerHTML = dailyData[0].html;
+        }
+
+        let chartInstance = null;
+        function renderChart() {
+            const ctx = document.getElementById('baseChart');
+            if(!ctx) return;
+            if(chartInstance) chartInstance.destroy();
+            chartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['浦东', '苏州', '杭州', '浦西'],
+                    datasets: [{
+                        data: [6, 2, 3, 4],
+                        backgroundColor: ['#3B82F6', '#10B981', '#F59E0B', '#8B5CF6'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 15 } } }
+                }
+            });
+        }
+
+        window.onload = () => {
+            initPrep();
+            initDaily();
+            renderChart();
+        };
+    </script>
+</body>
+</html>
